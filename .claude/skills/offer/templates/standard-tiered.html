@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{{DOCUMENT_TITLE}} | {{CLIENT_NAME}}</title>
+<!-- offer-layout -->
+</head>
+<body class="doc pricing-document">
+<h1>{{DOCUMENT_TITLE}}</h1>
+<p>{{ISSUER_NAME}} · {{DATE}}</p>
+<div>{{CLIENT_META_BLOCK}}</div>
+<div class="intro">{{INTRO_PARAGRAPHS}}</div>
+<section class="section">
+  <h2>Confirmed package options</h2>
+  <table class="data-table t">
+    <thead><tr><th>Package</th><th>Scope</th><th>Price and billing</th></tr></thead>
+    <tbody>{{TIER_ROWS}}</tbody>
+  </table>
+  <h2>Additional options</h2>
+  <table class="data-table t">
+    <thead><tr><th>Option</th><th>Scope</th><th>Price and billing</th></tr></thead>
+    <tbody>{{OPTION_ROWS}}</tbody>
+  </table>
+  {{ANNUAL_CONFIG_BLOCK}}
+  <table class="kv-table t">
+    <tr><td>Currency and tax</td><td>{{CURRENCY_TAX}}</td></tr>
+    <tr><td>Payment</td><td>{{PAYMENT_TERMS}}</td></tr>
+    <tr><td>Validity</td><td>{{VALID_UNTIL}}</td></tr>
+    <tr><td>Delivery and activation</td><td>{{DELIVERY_TERMS}}</td></tr>
+  </table>
+</section>
+<section class="section"><h2>Terms and exclusions</h2>{{TERMS}}</section>
+<footer class="page-footer">{{ISSUER_DETAILS}} · {{PREPARED_BY}}</footer>
+</body>
+</html>

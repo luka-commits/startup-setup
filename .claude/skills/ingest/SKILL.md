@@ -9,6 +9,12 @@ Everything that comes in as material — meeting transcript, deck, Word doc, mai
 
 Everything the user sees (proposal, confirmation, entries written into `context/` files) is written in `config.yaml → language` (canonical rule: CLAUDE.md).
 
+**Company CRM storage:** if the company module is enabled and `company.accounts_source`
+is `crm` (the default), route lead/customer business material to `/inbox` before any
+filing, even when `/ingest` was called explicitly. Do not create account files, mail
+copies, lead lists or per-lead call notes. Only changing to `accounts_source: repo`
+permits local account filing. Personal/general ingest stays unchanged.
+
 ## Trigger
 
 - `/ingest <filename>` — file from `inbox/`

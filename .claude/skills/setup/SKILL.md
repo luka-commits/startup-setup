@@ -9,6 +9,8 @@ description: "One-time first-run personalization of a freshly copied workspace: 
 
 **Detect state, pick the language, ask once, write ONE config file, fill templates, archive itself.**
 
+**Dashboard switch:** `dashboard.enabled` defaults to true when absent. When false, skip all dashboard runtime checks, renders, cache generation, opening and dashboard-only messages below. Do not require Node or warn about a missing today.html for a disabled dashboard. The morning mail and automatic reply drafts work independently of it.
+
 **And: the user must never wait into the void.** After their answers you work for several minutes straight. Before every longer block, one short line in the chat — `⚙️ Creating your project folders …`, `📄 Filing your documents …`, `✉️ Looking through your sent mail …`. One line, not a status report.
 
 ### Every step happens. Skipping is a decision the user makes, never one you make for them.
@@ -155,6 +157,10 @@ pwd | grep -Ei 'onedrive|dropbox|google ?drive|pcloud|library/mobile documents|s
 
 **Why this is worth its own step:** the ` 2.` duplicates in the check below are the symptom. This is the cause, and it is the one thing that gets massively more expensive the later you fix it.
 
+## Step 2.45: Choose the Company Module Before Dashboard Equipment
+
+Make the company-module choice from Step 7.5 here, before checking or installing any dashboard runtime: "Would you like this workspace to prepare business reply drafts and company documents too?" Ask once; reuse an explicitly recorded earlier answer on resume. If enabled, propose the simple default: "Shall we leave the dashboard off for now and keep the structure, morning brief and automatic reply drafts?" Record the answer as `dashboard.enabled: false` for yes or true for no. Do not silently change an existing choice. A declined company module keeps the existing dashboard setting; absent means true. Step 3 persists both answers; Step 7.5 uses them without asking again.
+
 ## Step 2.5: System Check (silently, while the user answers the questions)
 
 Four checks. **Do NOT report the results individually** — they flow into ONE line in the closing summary (Step 8). The user should not be the audience of a self-test. (The sync-location check in Step 2.4 is the deliberate exception: it can change where the folder lives, so it cannot wait for the summary.)
@@ -164,7 +170,7 @@ Four checks. **Do NOT report the results individually** — they flow into ONE l
 | **Skills there?** | does `.claude/skills/morning/SKILL.md` exist? | **Critical.** The `.claude` folder is hidden and tends to get lost when copying/zipping. Say it plainly: _"A hidden part of the folder got lost during copying — without it the commands don't work. Please get a fresh copy (see VERSION.md) and copy it as a whole, not the individual files inside it."_ Then abort the setup — without skills everything else is pointless. |
 | **Which OS?** | `uname -s` → `Darwin` = mac, `MINGW*/MSYS*` = windows | Don't guess. Controls the draft mechanics (PowerShell vs. AppleScript) and how the dashboard is opened — record it in Step 3 as `os:`. |
 | **Mail/calendar connector?** | First find out what is connected at all: broad `ToolSearch query:mail` and `ToolSearch query:calendar`. With Microsoft 365 you get back `mcp__claude_ai_Microsoft_365__outlook_email_search` and `mcp__claude_ai_Microsoft_365__outlook_calendar_search`; with another provider take the tool names actually returned, never guess a name. | Not a blocker. **If the search finds nothing, ask ONCE: "Do you work with Microsoft 365 (Outlook) or with Google Workspace?"** (third option: something else). Remember the answer for Step 8, so the offer of help there names the right connector instead of staying generic. Don't keep digging if the user doesn't know: then it stays with the generic path. Remember for Step 8: the mail part is missing, the rest runs. |
-| **Script runtime?** | `node --version` (the default), then `uv run python -c "print(1)"`, `python3`, `python` | Record the working variant in Step 3 as `script_command:`. **Nothing found is not a result you accept — Step 7.1 installs Node.** Only if that installation genuinely fails does the dashboard fall away, and then it is named in the summary. |
+| **Dashboard runtime?** | Only when `dashboard.enabled` is true: `node --version` (default), then an available Python runtime | Record the working variant as `script_command:`. When enabled and no runtime is found, Step 7.1 supplies Node; a genuine installation failure is named in the summary. When false, skip this check and leave `script_command` empty unless another selected feature needs it. |
 | **`claude` on the PATH?** | `command -v claude` | Needed for the plugins in Step 7.1. Missing → Step 7.1 installs it. Being inside Claude Code does not prove the command line is there. |
 | **Draft path?** | `ToolSearch query:draft` — does the connected connector return a draft tool? (nothing found → try `ToolSearch query:create` as well) | **Yes → `mcp`** (platform- and provider-independent, best path). **No → OS default:** Windows `com` (assumes classic Outlook installed locally), Mac `mailto` (needs no permissions, no MDM risk, works with any mail program). Record it in Step 3 as `draft_method:`. Don't create test drafts — nothing may pop up in the mail program during setup. **Only the DRAFT tool counts:** if the connector also offers a send tool, it is NOT used and NOT mentioned — nothing is ever sent here. Note for Step 8: the first draft via MCP asks for permission once — click "always allow" once and it's quiet after that. |
 | **Other MCPs connected?** | Broad `ToolSearch` queries (e.g. `query:people`, `query:transcript`, `query:search`) — what answers besides the mail connector? | Not a blocker, not mandatory. Remember for Step 8: ONE line _"Also connected: [names] — I can use those too, just say what you need."_ Nothing found → don't mention it. |
@@ -181,6 +187,7 @@ Fill every section of `context/config.yaml` from Step 0.5 + Step 1 + Step 2:
 - `location:` office_abbreviation, office_room_patterns (the abbreviation plus "Office"), other_office_patterns (only if mentioned), office_days, timezone (default Europe/Berlin)
 - `calendar:` `noise_subjects` stays empty (it fills up once the user notices calendar noise — mention it in the Step 8 summary)
 - `mail:` leave unchanged (`tag_processed: true`, `processed_categories: ["AI-Triaged"]`) — only touch it if the user rejects the category tag in their mailbox. On Mac feel free to leave `tag_processed` on `true` — `/morning` skips the tag there by itself.
+- `company_module.enabled` and `dashboard.enabled`: preserve the explicit Step 2.45 answers; a missing dashboard setting defaults true. A disabled dashboard is a choice, not an equipment gap.
 - `company_domains:` **derive it from the email address in Step 1** — enter the domain behind the `@`, e.g. `anna@examplecompany.com` → `["examplecompany.com"]`. NEVER leave the placeholder standing: the internal/external prioritization in the briefing depends on it. Only with private providers (gmail.com, web.de, outlook.com, gmx…) ask ONE short question instead: _"Do you have a company mail domain? Then I'll sort mail from colleagues and from outsiders differently."_ — no answer/no domain → `[]` (empty is honest, a placeholder is a silent error).
 - `workspace_root:` Step 2's computed path
 - `tools_in_use:` the answer from Step 1, question 5 — one entry per tool with `name` and `purpose` in the user's own words. **Write it down even for systems that never get connected**, because the reason matters later: a tool nobody could reach is a known gap, not a blank. `/checkup` and `/audit` read this instead of asking again.
@@ -199,7 +206,7 @@ Fill every section of `context/config.yaml` from Step 0.5 + Step 1 + Step 2:
 
 No other file rewrites. If an answer is missing, leave the field empty — never invent a plausible value.
 
-**No script runtime found (Step 2.5):** that is not an outcome, it is a task — **Step 7.1 installs Node.js.** Only if that installation genuinely fails does this become a summary line, under "not possible right now": *"Node.js wouldn't install, so there's no dashboard file — the briefing in the chat works, and we can fix this any time."* Then say what blocked it. Never write the dashboard HTML yourself (see CLAUDE.md).
+**No dashboard runtime found (Step 2.5):** only with `dashboard.enabled: true`, Step 7.1 supplies Node.js. A genuine installation failure becomes a summary line explaining the missing dashboard and working chat briefing. With false, neither install Node for the dashboard nor report its absence as a gap. Never hand-write dashboard HTML.
 
 ## Step 3.5: Set the Main Model
 
@@ -285,7 +292,7 @@ These four steps run **before** the archiving, because afterwards there is no gu
 
 ### Step 7.1: Install the Tools
 
-**Playwright first**, deliberately: once it's there, you can open interfaces yourself in the following steps instead of describing from memory where the user should click.
+**Playwright first within an accepted web/browser tool group**, deliberately: once it's there, you can open interfaces yourself. With `dashboard.enabled: false`, Node/npm is required only if another tool the user actually chose needs it; name that tool and its purpose before installing. If no selected tool needs Node, skip its check/install and the npm commands below. A disabled dashboard never makes Node a prerequisite.
 
 ```bash
 npm install -g playwright firecrawl-cli
@@ -296,9 +303,9 @@ Non-interactive, so you do it yourself. If the installation fails on permissions
 
 #### Before that: the two things everything else stands on
 
-Check both first. Neither is optional, and neither gets waved away with "it works without it".
+Check the prerequisites of the enabled features first. The Claude command is needed for the workspace; Node is needed only for an enabled dashboard or a selected Node-based tool.
 
-**1. Node.js.** Without it there is no dashboard, no inventory, no audit, no adopt plan — a third of the package. `node --version` says whether it's there. Missing → install it, don't just mention it:
+**1. Node.js, only when needed.** With `dashboard.enabled: true`, or a separately selected Node-based tool, `node --version` checks it. Missing → install it for that named feature:
 
 ```bash
 # Mac
@@ -309,9 +316,9 @@ winget install OpenJS.NodeJS.LTS
 
 No Homebrew on the Mac? Then that first (`/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"`), and say in one sentence what it is: the tool that installs other tools on a Mac. If the installation genuinely fails, that is the one case where the package really runs reduced — then it goes into the closing summary under "not possible right now", with what it would have unlocked. Never silently.
 
-**2. The `claude` command line.** Step 7.1 installs plugins with `claude plugin …`, and that only works if `claude` is on the PATH — being inside Claude Code is not proof of it. Check `command -v claude`. Missing → `npm install -g @anthropic-ai/claude-code`, then check again.
+**2. The `claude` command line.** Plugins and the background jobs need `claude` on PATH; being inside Claude Code is not proof. Check `command -v claude`. If missing, follow the native installer in `SETUP.md`, then check again. Do not introduce a Node requirement through an npm-based Claude installation when the dashboard is off.
 
-Only once both answer do the two CLIs and the plugins below make sense.
+Run npm-based tool installs only once their Node prerequisite answers. Other selected features retain their own prerequisites; never make a disabled dashboard block setup.
 
 ### How things get installed here: announce, ask per group, then do it yourself
 
@@ -325,7 +332,7 @@ Only once both answer do the two CLIs and the plugins below make sense.
 
 A no is a complete answer, gets recorded in `inventory` with `status: false`, and is never renegotiated. It goes into the closing summary as one line under "not set up, available any time" — a no means "not now", never "you never learn this exists".
 
-**Prerequisites are the exception, and only they:** Node.js and the `claude` command line are not a choice, because without them a third of the package does not exist. Those get announced in one sentence and installed, not asked about.
+**Prerequisites are the exception:** announce and install prerequisites for the enabled features only. The `claude` command is required; Node is not required for a disabled dashboard, the morning mail or automatic reply drafts.
 
 **Group: the working tool set (six plugins).** ONE question, roughly like this — then install all six:
 
@@ -448,6 +455,11 @@ If the repo is private, it needs a login you can't perform → give them the lin
 
 Ask **at most once** per project, and only where it's plausible. For a project called "quarterly close", don't ask about a repo.
 
+### Step 7.5: Optional company module
+
+Reuse the opening question and answer from Step 2.45; record `context/config.yaml → company_module.enabled`.
+On yes, read `references/company-module.md` and follow it; on no, keep the personal workspace unchanged.
+
 ## Step 8: Archive This Skill + Confirm
 
 1. Move `.claude/skills/setup/` to `.claude/skills-deprecated/setup/` (its job is done — archival pattern, not deletion).
@@ -476,7 +488,9 @@ Ask **at most once** per project, and only where it's plausible. For a project c
 
    > **Set up:** playwright, firecrawl, the 6 plugins, mailbox, calendar …
    > **You said no:** claude-mem (remembers across sessions), test draft …
-   > **Not possible right now:** Node.js missing, so no dashboard file — here is what would fix it …
+   > **Not possible right now:** an enabled feature lacks its required tool — here is what would fix it …
+
+   A chosen `dashboard.enabled: false` is reported as "Dashboard off by choice", never as missing Node/today.html or a failed step. Omit dashboard promises and links throughout the remaining summary when it is off.
 
    Read the real state, do not write it from memory: `claude plugin list` for the plugins, `<name> --version` for the CLIs, `inventory.connectors` for the connections. **On plugins, only `Status: ✔ enabled` counts.** `claude plugin list` shows installed AND switched-off ones, and a disabled plugin does nothing while looking present. Measured on a real machine (23.07.): three of seven were silently off for weeks — the balance had shown seven ticks for four working plugins. Anything `✘ disabled` goes into the summary as such, with the line that fixes it: `claude plugin enable <name>@<marketplace>`. **If a line cannot be filled because the step never ran, that is not a gap in the summary — it is a step you skipped, and you go back and do it now.**
    - **`/email` style — this line is mandatory, in every outcome.** Derived → say so with the date. Declined, no history, or no mail connector → say that drafts use the package's example style for now, name the reason in half a sentence, and give the sentence that starts it later ("derive my mail style from my sent mail"). Never leave it out: an undiscovered gap here means weeks of drafts that don't sound like the user.
@@ -484,21 +498,21 @@ Ask **at most once** per project, and only where it's plausible. For a project c
    - **Dictate instead of typing (ONE sentence, friendly):** the system lives off being told things — dictating status updates is faster than typing. Windows: `Win + H` starts native dictation in any text field, including the Claude Code window. Mac: enable dictation under System Settings → Keyboard, after that pressing `Ctrl` twice starts the microphone.
 4. **System-check line (Step 2.5), ONE line, friendly:**
    - All green → _"Everything's ready."_ Nothing more — no checkmark report about things that work.
-   - Something missing → what's missing, what works anyway, and a CONCRETE offer of help — never just a pointer to someone else. Mail pattern, **with the system named in Step 2.5 concretely filled in** (Microsoft 365 or Google Workspace) instead of staying generic: _"I can't find a mail connection yet — tasks, projects and dashboard still work, only the mail part of the briefing is missing. You can set it up in Claude Cowork: Settings → Connectors → connect <the named system> with your work account; I'll then use that same connection. Say 'check the mail connection again' once you've done it — or 'help me with it' and we'll go through it step by step."_ If the user takes the offer: walk them through the setup, then test the connection again via ToolSearch and confirm the result in one sentence. (Which connectors exist and what they're allowed to do: `reference/mcp.md`.)
-5. **First dashboard render — this happens, it is not conditional.** Step 7.1 made sure Node is there, so `script_command` exists; if it does not, go back and finish 7.1 instead of skipping this. **Then open it and walk them through it in two sentences, starting with the Start Here tab** — that page is the entire onboarding, and someone who never sees it on day one never finds it. _"That's your dashboard. The first tab, Start Here, is your map — everything else fills up as you work."_ Render the dashboard once from the fresh data — following `reference/dashboard-render.md` (the render contract; do NOT load the `/morning` skill for this, it costs a multiple), with `mail_checked: false` (mail fields honestly empty, calendar starting tomorrow) — and open it. **Write `context/.mail_cache.json` with today's date and `mail_checked: false` while you are at it.** Without that stamp every mid-day update for the rest of the first day silently skips (the render contract refuses to render without a cache from today), and the dashboard the user was just shown freezes at the moment they start working. Two birds: the user immediately sees a visible success ("that's your dashboard, from tomorrow it'll be filled"), and the render path is proven on THIS machine while you're still sitting next to them. If it fails: don't dramatize — one sentence in the summary (the briefing in the chat still works) + offer of help.
+   - Something missing → what's missing, what works anyway, and a CONCRETE offer of help — never just a pointer to someone else. Mail pattern, **with the system named in Step 2.5 concretely filled in** (Microsoft 365 or Google Workspace) instead of staying generic: _"I can't find a mail connection yet — tasks and projects still work, only the mail part of the briefing is missing. You can set it up in Claude Cowork: Settings → Connectors → connect <the named system> with your work account; I'll then use that same connection. Say 'check the mail connection again' once you've done it — or 'help me with it' and we'll go through it step by step."_ If the user takes the offer: walk them through the setup, then test the connection again via ToolSearch and confirm the result in one sentence. (Which connectors exist and what they're allowed to do: `reference/mcp.md`.)
+5. **First dashboard render — only with `dashboard.enabled: true` (missing means true).** If false, skip this entire item: no render-contract read, runtime check, cache write, render, open or missing-file warning. The morning mail never depends on this item. If true, require `script_command` from Step 7.1, render following `reference/dashboard-render.md` with `mail_checked: false`, write today's cache stamp, and open the dashboard. Walk through Start Here in two sentences. A real render failure gets one calm summary line; chat briefing remains available.
 6. **Opt-in test draft (only if a `draft_method` is available):** ONE question: _"Should I open a test draft to yourself, so you can see what that looks like later?"_ If yes: a short welcome draft to `user.email` (subject something like "Your workspace is set up ✓", 2–3 sentences), via the `draft_method` from the config — that's the end-to-end proof of the draft path; if it fails, it fails HERE and gets fixed right away, not alone on the first morning. If no: skip without comment. The principle stands: drafts never pop up unasked — this one is explicitly invited, goes only to the user themselves, and nothing is ever sent.
 7. **The mini-briefing — how daily life works from now on.** Output it directly in the chat (this is the moment the user is guaranteed to read — they'll never open a documentation file). Exactly these five lines, no more:
 
    > **How you use this from now on:**
-   > - **In the morning:** say "good morning" — I'll pull calendar and mail, brief you and build your dashboard.
+   > - **In the morning:** say "good morning" — I'll pull calendar and mail and brief you; with the dashboard enabled, I'll build it too.
    > - **During the day:** just tell me what's up — "chapter 3 is done", "waiting on IT". I'll file it in the right place.
    > - **Documents:** drop them into the `inbox/` folder and say "read this in".
    > - **In the evening:** say "end of day" — two minutes to close out.
    >
    > You don't have to memorize commands — write what you want in your own words.
 
-   Then ONE pointer sentence: "There's more in `ONBOARDING.md` and in the Start Here tab of your dashboard — but the above is all you need." Suggest `/morning` as the first real run (tomorrow morning or right now).
-8. **Point at `WHAT-THIS-SYSTEM-DOES.md` once** — one sentence: _"What the system reads and what it never does (send, change appointments, touch HR topics) is in `WHAT-THIS-SYSTEM-DOES.md` — that page is also the answer if anyone asks whether you're allowed to use this."_ Don't walk through it, just show that it exists.
+   When the dashboard is off, omit its clause from the morning line. Then ONE pointer sentence to `ONBOARDING.md`; mention the dashboard's Start Here tab only when enabled. Suggest `/morning` as the first real run (tomorrow morning or right now).
+8. **Point at `WHAT-THIS-SYSTEM-DOES.md` once** — one sentence: _"What the system reads, the self-only morning exception and what stays forbidden (customer sending, calendar changes, HR topics) are in `WHAT-THIS-SYSTEM-DOES.md` — that page also explains it to anyone who asks."_ Don't walk through it, just show that it exists.
 
 ## Quality Guidelines
 
@@ -517,4 +531,4 @@ Ask **at most once** per project, and only where it's plausible. For a project c
 5b. `git remote -v` shows **`origin` pointing at the user's repo** and `upstream` at the source — never the other way round. The first push is through, `gh repo view` reports `private`. If the user said no to access, nobody but them is listed under Collaborators.
 5c. **Equipment (Steps 7.1–7.4):** `inventory.clis` mirrors what `command -v` really finds. Every system the user named in question 5 is in `inventory.connectors`, with `status: true` or `status: false` and a `slot:`. Slots nobody named and nobody asked about are legitimately absent — the check is "nothing the user mentioned got lost", not "all six appear". No key value is in the chat or in a file in the repo; `~/.config/credentials.env` has permissions `600`. If a project repo was cloned, it sits under `projects/<slug>/code/` and `git status` in the workspace does NOT show it as pending commit.
 6. Run `/setup` again → Step 0 detects the real name in config.yaml and asks before doing anything.
-7. If a script runtime was found, a rendered `context/today.html` exists at the end (without the mail part); if a `draft_method` is available and the user said yes, a test draft to their own address is waiting — never sent, never to anyone else.
+7. With `dashboard.enabled: true`, a rendered `context/today.html` exists at the end (without mail). With false, no dashboard render/open/cache/runtime step runs and no missing-today.html warning appears; template/code files remain untouched. If a `draft_method` is available and the user said yes, a test draft to their own address is waiting — never sent, never to anyone else.

@@ -1,0 +1,49 @@
+#!/usr/bin/env -S python3 -I
+"""Write an offline preview of the morning brief for the configured own address.
+
+--dry-run is offline and writes a placeholder or supplied mail under _tmp/.
+"""
+
+import argparse
+import datetime as dt
+import json
+from pathlib import Path
+import sys
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _morning_mail import ROOT, load_config, placeholder_mail, send_self
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--to")
+    parser.add_argument("--data", help="Validated morning JSON payload under this workspace's _tmp/")
+    args = parser.parse_args()
+    if not args.dry_run:
+        parser.error("--dry-run is required; only morning-run's guarded connector session can send")
+    config = load_config(ROOT)
+    if args.data:
+        path = Path(args.data).resolve()
+        if not path.is_relative_to((ROOT / "_tmp").resolve()):
+            parser.error("morning data must be under this workspace's _tmp/")
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    elif args.dry_run:
+        payload = placeholder_mail(dt.date.today().isoformat())
+    else:
+        parser.error("--dry-run is required")
+    status = send_self(ROOT, config, payload, dry_run=args.dry_run, requested=args.to)
+    if status == "dry-run":
+        print("DRY RUN: mail written to _tmp/morning-" + dt.date.today().isoformat() + ".eml; nothing sent.")
+    else:
+        print("RESULT: " + status)
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main())
+    except (ValueError, RuntimeError, OSError) as exc:
+        print("BLOCKED: " + str(exc), file=sys.stderr)
+        raise SystemExit(1)

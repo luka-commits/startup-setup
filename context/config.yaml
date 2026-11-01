@@ -9,10 +9,19 @@
 # mail drafts, journal/status entries, chat. Package files themselves stay English.
 language: "en"
 
+# Optional dashboard; true preserves existing users' behavior, false keeps work text/mail-only.
+dashboard:
+  enabled: true
+
+# The single always-on runner's macOS LocalHostName; the laptop never installs jobs.
+background:
+  host: ""
+
 user:
   name: "[YOUR NAME]"              # e.g. "Alex Miller"
   first_name: "[FIRST NAME]"       # for mail signatures ("Best, Alex")
   email: "[your.name@company.com]"
+  own_addresses: []               # additional addresses you own; used by the self-only brief gate
   role: "[Position/Role, Area]"    # e.g. "Head of Sales"
 
 location:
@@ -153,3 +162,19 @@ script_command: ""
 # "applescript" (Mac, opt-in), "manual" (none of these work — the text lands in the chat).
 # Empty = /email walks the ladder itself (MCP tool? → otherwise OS default: Windows "com", Mac "mailto").
 draft_method: ""
+
+# Optional company module; /setup records explicit choices here.
+company:
+  accounts_source: crm  # crm (default): HubSpot records; repo: local account files
+
+company_module:
+  enabled: false
+  background_inbox: false  # standing permission to read business mail and create drafts
+  mailbox: ""             # verified Microsoft 365 mailbox identity
+  initial_since: ""       # owner-selected first scan start, ISO timestamp with timezone
+
+# Optional self-only morning mail; enabling does not install the schedule.
+morning_mail:
+  enabled: false
+  to: "[your address]"
+  time: "08:00"           # weekdays, in the Mac's local time zone

@@ -184,15 +184,11 @@ function insideProjects() {
   if (!isDir(base)) return null;
   const out = { projects: 0, ohneReadme: [], fremdeOrdner: new Map(), ohneWork: 0, ohneInputs: 0,
                 ruhend: [], lose: [], versionen: [], eigeneRepos: [] };
-  const groups = (() => { try { return fs.readdirSync(base, { withFileTypes: true }); } catch { return []; } })();
-  for (const g of groups) {
-    if (!g.isDirectory() || /^_/.test(g.name)) continue;
-    let projs = [];
-    try { projs = fs.readdirSync(path.join(base, g.name), { withFileTypes: true }); } catch { continue; }
-    for (const pr of projs) {
+  const projs = (() => { try { return fs.readdirSync(base, { withFileTypes: true }); } catch { return []; } })();
+  for (const pr of projs) {
       if (!pr.isDirectory() || /^_/.test(pr.name)) continue;
-      const dir = path.join(base, g.name, pr.name);
-      const label = g.name + '/' + pr.name;
+      const dir = path.join(base, pr.name);
+      const label = pr.name;
       out.projects++;
       if (!fs.existsSync(path.join(dir, 'README.md'))) out.ohneReadme.push(label);
       if (!isDir(path.join(dir, 'work'))) out.ohneWork++;
@@ -216,7 +212,6 @@ function insideProjects() {
         if (!out.fremdeOrdner.has(sd.name)) out.fremdeOrdner.set(sd.name, []);
         out.fremdeOrdner.get(sd.name).push(label);
       }
-    }
   }
   return out;
 }
@@ -339,11 +334,11 @@ function classify(e) {
 
   // Code
   if (e.repo) {
-    return { verdict: 'vorschlag', ziel: `projects/<gruppe>/${slug(e.name)}/code/`,
+    return { verdict: 'vorschlag', ziel: `projects/${slug(e.name)}/code/`,
       why: 'Eigenes Repo mit eigener Historie. Es zieht als Ganzes um, die Historie bleibt unberührt.' };
   }
   if (e.dir && (fs.existsSync(path.join(e.full, 'package.json')) || fs.existsSync(path.join(e.full, 'pyproject.toml')))) {
-    return { verdict: 'vorschlag', ziel: `projects/<gruppe>/${slug(e.name)}/code/`,
+    return { verdict: 'vorschlag', ziel: `projects/${slug(e.name)}/code/`,
       why: 'Sieht nach Code aus (package.json bzw. pyproject.toml), aber ohne git. Vor dem Umzug klären, ob es gesichert ist.' };
   }
 
@@ -368,7 +363,7 @@ function classify(e) {
   const w = weigh(e.full);
   if (w.files === 0) return { verdict: 'frage', ziel: null, why: 'Ordner ist leer. Weg damit, oder ist er reserviert?' };
   if (w.docs >= w.files * 0.6) {
-    return { verdict: 'vorschlag', ziel: `projects/<gruppe>/${slug(e.name)}/`,
+    return { verdict: 'vorschlag', ziel: `projects/${slug(e.name)}/`,
       why: `Überwiegend Dokumente (${w.docs} von ${w.files}). Sieht nach einem Vorhaben aus.` };
   }
   return { verdict: 'frage', ziel: null,

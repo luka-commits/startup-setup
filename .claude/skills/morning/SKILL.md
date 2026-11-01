@@ -1,9 +1,16 @@
 ---
 name: morning
-description: "Daily briefing and mail triage — the start of the day. Loads the calendar, triages mail (Action Needed / Follow-up / Waiting / Tickets / FYI) and workspace state, renders the dashboard, optionally offers mail drafts and a day-planning chat. No ranking. Trigger: 'morning briefing', 'guten morgen'."
+description: "Daily briefing and mail triage — the start of the day. Loads calendar, mail and workspace state, optionally renders the dashboard when enabled, offers mail drafts and a day-planning chat. Installed mail mode stays read-only. No ranking. Trigger: 'morning briefing', 'guten morgen'."
 ---
 
 # Morning Briefing Skill
+
+## Dashboard switch — read before any mode
+
+Read `context/config.yaml → dashboard.enabled` first; a missing setting means `true`. With `dashboard.enabled: false`, skip the dashboard entirely in every mode: no renderer, dashboard template/contract reads, fragments, dashboard cache writes, opening today.html, Node/runtime checks or requirements, dashboard progress messages, or missing/stale-dashboard warnings. All dashboard instructions below are conditional on the switch being enabled. Keep chat briefing, source reads, task/journal updates, briefing archive and mail-triage ledger independent. Mail mode never renders or opens a dashboard, even when enabled.
+
+With `--mail`: read `reference/morning-mail.md` and follow only that;
+chat mode below is unchanged.
 
 ## ⚙️ Config
 
@@ -96,7 +103,7 @@ A full run takes a few minutes depending on the mailbox, and during that time th
 | 2 (Calendar) | `📅 Loading your calendar …` |
 | 3 (Mail triage) | `📬 I'm going through your inbox — this is the longest part, one to two minutes.` |
 | 3, on the first run | additionally: `The first time takes longer, from tomorrow it's faster.` |
-| 7b (Render dashboard) | `📊 Building the dashboard …` |
+| 7b (Render dashboard, only when dashboard.enabled is true) | `📊 Building the dashboard …` |
 
 In quick mode (Step 0b) they are dropped — nothing there is long enough. **Don't output intermediate results**, only the signal that something is running; the briefing arrives in one piece in Step 5.
 
@@ -112,14 +119,14 @@ In quick mode (Step 0b) they are dropped — nothing there is long enough. **Don
 
 | Signal in the prompt | Mode | What runs |
 |---|---|---|
-| "quick", "short", "in a hurry", "I have a meeting in a minute", "schnell", "kurz" | **Quick** | Calendar + tasks + dashboard. **No mail triage** (skip Step 3 entirely), no draft offer, no day-plan conversation. ~30 seconds. |
+| "quick", "short", "in a hurry", "I have a meeting in a minute", "schnell", "kurz" | **Quick** | Calendar + tasks; dashboard only when dashboard.enabled is true. **No mail triage** (skip Step 3 entirely), no draft offer, no day-plan conversation. ~30 seconds. |
 | everything else | **Full** | The normal flow below. |
 
 **In quick mode** output the briefing exactly the same, just without the mail sections, and with ONE line at the end: _"I skipped the inbox — say 'mail check' and I'll catch that up."_ NEVER fill mail sections from the cache and present them as fresh — better to leave them out than to lie.
 
-For the dashboard this means concretely (otherwise it collides with Step 7c's "never render with yesterday's mail data"): calendar, tasks, day plan, projects are rendered fresh as normal; `{{EMAIL_STATUS}}` = an honest one-liner _"Inbox not checked today"_, `{{INBOX_ITEMS}}` = empty (the zone collapses). The cache (Step 7c) is written with `"date"` = today, `"mail_checked": false` and empty mail fields — that way mid-day re-renders work normally and the mail cards claim nothing. If the user later says "mail check", Step 3 runs after the fact and overwrites the cache with `"mail_checked": true`.
+Only when dashboard.enabled is true, the dashboard follows this rule (otherwise it collides with Step 7c's "never render with yesterday's mail data"): calendar, tasks, day plan, projects are rendered fresh as normal; `{{EMAIL_STATUS}}` = an honest one-liner _"Inbox not checked today"_, `{{INBOX_ITEMS}}` = empty (the zone collapses). The cache (Step 7c) is written with `"date"` = today, `"mail_checked": false` and empty mail fields — that way mid-day re-renders work normally and the mail cards claim nothing. If the user later says "mail check", Step 3 runs after the fact and overwrites the cache with `"mail_checked": true`. With the dashboard disabled, skip this paragraph and all dashboard cache work.
 
-**Very first run ever** (no briefing in `{briefing_archive_dir}`, no `.mail_cache.json`): say it once BEFORE loading — _"The first briefing takes 2–4 minutes because I'm taking in your whole mailbox once. From tomorrow it's much faster."_ Only the very first time, never again after that.
+**Very first run ever** (no briefing in `{briefing_archive_dir}`; consult `.mail_cache.json` only when the dashboard is enabled): say it once BEFORE loading — _"The first briefing takes 2–4 minutes because I'm taking in your whole mailbox once. From tomorrow it's much faster."_ Only the very first time, never again after that. A missing dashboard/cache is never a warning when disabled.
 
 ### Step 0c — Check availability, degrade in tiers
 
@@ -151,9 +158,9 @@ How old is `{status_md_path}` (last modified)? **Older than 3 days → make the 
 
 **The principle:** a gap is the normal case (client week, vacation, illness), not a failing. Getting back in may cost the user exactly ONE message — it must never feel like cleanup work. Never phrase it reproachfully ("you've been away a long time"), never list everything that's out of date.
 
-## Step 1: Read Dashboard State
+## Step 1: Read Workspace State
 
-Read all dashboard files. Treat as authoritative input — they are the user's brain on disk.
+Read the source state below regardless of the dashboard switch. Treat it as authoritative input — it is the user's working memory. With the dashboard disabled, do not load any dashboard-only template, cache, fragments or render contract.
 
 ```
 Read: context/config.yaml       # person-specific config (email, location, noise_subjects, workspace_root, language)
@@ -168,7 +175,7 @@ If a file is missing or malformed, note it in the output but do not abort. Conti
 
 `status_md_path`'s "Tasks (open)" section (grouped by project, `(waiting on X)` bullets included) is the work list from Step 4A. `projects_md_path` is read once here and reused for the meeting context (Step 2a-2), the project assignment (Step 4) and the project cards (Step 7b).
 
-**Extract from JOURNAL.md:** (1) the most recent dated entry as 1-line "yesterday recap" — pick the single most informative bullet, or "no entry logged" if empty; (2) for Step 7b Tab 2: notes/insights + project-assignable decisions from the last 14 days (one read, two uses).
+**Extract from JOURNAL.md:** (1) the most recent dated entry as 1-line "yesterday recap" — pick the single most informative bullet, or "no entry logged" if empty; (2) only with the dashboard enabled, for Step 7b Tab 2: notes/insights + project-assignable decisions from the last 14 days (one read, two uses).
 
 ## Step 2: Load Calendar — Meetings, Reminders
 
@@ -515,10 +522,10 @@ After Step 5b, ONE question: *"Want to plan the day briefly — what should get 
   1. Map the named intentions onto concrete tasks → those tasks get `data-plan="1"` in the render (the plan is a marking IN the central list, not a box of its own). Free-form intentions without an existing task → add them as a new task line (matching project or `general`), also with `data-plan`.
   2. **Mirror back honestly, don't nod along:** name collisions ("between 2 and 5pm you're in meetings back to back — realistically 3 focused hours are left"), mention overdue things the user didn't name (mentioning ≠ pushing in — they decide).
   3. The plan is THEIR selection — no Claude ranking. Max ~6 entries; more → ask whether that's realistic.
-  4. Write the plan into `{status_md_path}` under the heading `## Day Plan` (exactly that, no date in the heading — the date is the first line below it: `_Thursday, 16.07._`). As `- [ ]` checkboxes; a plan from the previous day is replaced, not appended to. And re-render the dashboard → marked tasks + progress line (`{{PLAN_STATE}}` counts the ticked plan checkboxes).
-- During the day: "X is done" / "I won't get to Y" → update the Day Plan section + dashboard (CLAUDE.md Rule 1). `/eod` reconciles plan vs. reality in the evening.
+  4. Write the plan into `{status_md_path}` under the heading `## Day Plan` (exactly that, no date in the heading — the date is the first line below it: `_Thursday, 16.07._`). As `- [ ]` checkboxes; a plan from the previous day is replaced, not appended to. Only with dashboard.enabled true, re-render the dashboard → marked tasks + progress line (`{{PLAN_STATE}}` counts the ticked plan checkboxes).
+- During the day: "X is done" / "I won't get to Y" → update the Day Plan section; refresh the dashboard only when enabled (CLAUDE.md Rule 1). `/eod` reconciles plan vs. reality in the evening.
 
-## Step 6: Update Dashboard Files
+## Step 6: Update Workspace State Files
 
 After presenting the briefing in chat, write updates to disk. Everything written into the `context/` files is written in `config.yaml → language`.
 
@@ -544,11 +551,11 @@ The bullet stays empty — `/eod` or Rule 1 fill it. **Never prescribe what the 
 
 ## Step 6a: Self-Test (silent, one line only on a real finding)
 
-The checklist lives in `reference/self-test.md` — read it there, don't duplicate it here. It checks **local files only** (placeholders in the config, missing core files, unknown draft/dashboard route), so it costs nothing and needs not a single extra call. Whether mailbox and calendar respond is already known from Step 0c and is NOT checked again.
+The checklist lives in `reference/self-test.md` — read it there, don't duplicate it here. It checks **local files only** (placeholders in the config, missing core files, unknown draft/dashboard route), so it costs nothing and needs not a single extra call. With dashboard.enabled false, skip every dashboard-only check, Node/runtime requirement and missing/stale today.html finding. Whether mailbox and calendar respond is already known from Step 0c and is NOT checked again.
 
 **Two outputs from one pass:**
 - **In the chat briefing:** the **most important** open point as ONE line at the end, in plain language (never a file name, path or field name). Tier A daily, tier B only on Mondays, everything clean = not a word. Two findings still means only one line.
-- **Into the dashboard:** ALL open points as fragment `{{SELBSTTEST}}` (Step 7b) in the "Workspace" tab. Nothing open → empty string, the block hides itself.
+- **Into the dashboard, only when enabled:** ALL open points as fragment `{{SELBSTTEST}}` (Step 7b) in the "Workspace" tab. Nothing open → empty string, the block hides itself. Disabled means no fragment work.
 
 ## Step 6b: Cleanup (silent, costs nothing when nothing comes up)
 
@@ -588,6 +595,8 @@ generated: 2026-04-26T07:42:00+02:00
 
 ## Step 7b: Render the dashboard (three input files, then the renderer)
 
+**Gate:** skip this entire step when dashboard.enabled is false. Do not read the render contract/template, check Node or another runtime, write dashboard inputs, or warn about missing dashboard files. Mail mode always skips this step.
+
 **Do NOT hand-write the CSS/HTML shell every run.** The static shell (a light cockpit in green: timeline/tasks/cards styles, auto-reload JS, filters/tabs — no write interaction, Rule 8) lives once in `{workspace_root}/context/today_template.html` — only touch that file if the design itself changes. Every `/morning` run just fills in the dynamic parts and writes the result to `{workspace_root}/context/today.html` — **overwrite, always**. The dashboard is a view of the now, not a document: **never create copies or archive it**. The history lives elsewhere (briefing archive `inbox/briefing-*.md`, journal). The state lives in the files, not in the HTML — which is why overwriting costs nothing.
 
 **Read-only principle:** the dashboard is a PURE VIEW — there are no check-off, hand-over or write interactions in it. Everything operational (reporting something done, adopting/discarding an Inbox item, changing the day plan) happens in the chat; the dashboard then shows the new file state (re-render + auto-reload). Interaction in the dashboard is limited to viewing: tabs, filters, sorting.
@@ -610,6 +619,8 @@ generated: 2026-04-26T07:42:00+02:00
 
 ## Step 7c: Cache Mail State (enables live mid-day refresh)
 
+**Gate:** skip this entire step when dashboard.enabled is false, including cache reads, writes and stale/missing-dashboard warnings. This does not skip the triage ledger in 7d. Mail mode always skips this step.
+
 After rendering `today.html`, also write `{workspace_root}/context/.mail_cache.json` — **with `"date": "YYYY-MM-DD"` as the first field** (without the date nobody can tell that the state is from yesterday) **and `"mail_checked": true|false`** (false = quick mode or a degraded tier without the inbox, see Step 0b/0c — the mail fields are then empty and must not be presented as a state): the `{{EMAIL_STATUS}}` fragment, the `{{AGENDA}}` fragment (mid-day re-renders must fetch neither mail nor calendar again!), the `{{INBOX_ITEMS}}` fragment, the `{{BRIEFING}}` and `{{BRIEFING_SECTIONS}}` fragments (they stay the morning state during the day — except the "Today and overdue" section, which is rebuilt from STATUS.md on a mid-day re-render, because ticking a task off has to be visible there too), and their counts. This is what lets the dashboard stay live the rest of the day without rescanning mail — see CLAUDE.md Rule 1: whenever a chat-triggered PROJECTS.md/STATUS.md update happens later, that flow re-renders `today.html` by combining fresh `{{PROJECT_DETAIL}}`/`{{NOTES}}`/`{{TASK_ITEMS}}`/`{{PLAN_STATE}}` (cheap, always current) with this cached mail snapshot (unchanged since this morning — rescanning mail on every chat edit isn't the point). If `.mail_cache.json` is missing OR its `date` is not today (no `/morning` ran today), a chat update skips the dashboard re-render — **never render with yesterday's mail/calendar data**. Mention it once per session, in a friendly way: "Your dashboard is from yesterday — say 'good morning' and I'll rebuild it."
 
 ## Step 7d: Mark Triaged Mail (Ledger + Category Tag in the Mailbox)
@@ -626,11 +637,14 @@ After rendering `today.html`, also write `{workspace_root}/context/.mail_cache.j
    ```
    **Fallback if the connector doesn't return a message id** (check on the first real run): keep the old subject + ReceivedTime restriction, but narrow it to the exact receive minute of the triaged message and take only the FIRST hit — that still mistags in the rare case of two identical subjects in the same minute, but not a whole thread. Note in the audit footer which of the two paths ran, so the weaker one doesn't stay invisible. A failure is NOT blocking: the ledger is the actual skip mechanism, the tag is visibility inside the mailbox — note errors in the audit footer only.
 
-3. **Open the dashboard** — OS routing via `os` from `context/config.yaml`: **Windows:** `cmd //c start "" context/today.html` (Git Bash doesn't know a bare `start`), on failure `explorer.exe context/today.html`. **Mac:** `open context/today.html`. If both fail, just name the path. Not blocking.
+3. **Open the dashboard only when dashboard.enabled is true** — otherwise skip silently, without checking today.html or a runtime. Enabled OS routing via `os` from config: **Windows:** `cmd //c start "" context/today.html`, then `explorer.exe context/today.html` on failure. **Mac:** `open context/today.html`. If both fail, name the path. Not blocking.
 
 End with a 1-line confirmation in chat (in the user's language):
 
 > ✅ Briefing created. STATUS.md & JOURNAL.md updated. Archive: `inbox/briefing-2026-04-30.md` · 📊 Dashboard: `context/today.html`[ · ✉️ N mail drafts created, if Step 5b was confirmed]
+
+With dashboard.enabled false, omit the entire dashboard segment; do not replace it with
+a missing-file warning. Mail mode uses its JSON-only return instead of this chat confirmation.
 
 ---
 

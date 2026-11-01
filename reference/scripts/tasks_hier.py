@@ -6,7 +6,7 @@ Workspace, weil nur dort dessen Skills laufen. Wer morgens einen Satelliten
 oeffnet, soll seine Liste sehen und nicht erst im Command Center suchen.
 
 Laeuft in jedem Workspace, ohne Konfiguration: er findet seine Task-Datei
-selbst. In der Wurzel (~/dev) bleibt der gespiegelte Satelliten-Block
+selbst. In der Wurzel des Haupt-Workspace bleibt der gespiegelte Satelliten-Block
 bewusst DRAUSSEN — sonst steht die lange Liste wieder da, die weg sollte;
 stattdessen eine Zaehlzeile je Satellit als Hinweis, wo zu oeffnen ist.
 
@@ -20,7 +20,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-# team/luka/status.md zuerst: in geteilten Workspaces (sqanit) ist die
+# team/luka/status.md zuerst: in geteilten Team-Workspaces ist die
 # Wurzel-STATUS.md der Team-Roll-up, nicht die eigene Liste. Gleiche
 # Reihenfolge wie in rollup_satellites.py — eine Konvention, nicht zwei.
 CANDIDATES = ('team/luka/status.md', 'context/STATUS.md', 'STATUS.md')
@@ -28,7 +28,7 @@ ROLLUP_START, ROLLUP_END = '<!-- ROLLUP:satelliten -->', '<!-- /ROLLUP:satellite
 # Jeder Workspace nennt seine Task-Sektion anders ("Tasks (offen)", "Tasks (open)",
 # "Tasks — Offen"). Deshalb wird ausgeschlossen statt aufgezaehlt: alles ist eine
 # Aufgabenliste, ausser den Sektionen, die erkennbar keine sind. Eine Aufzaehlung
-# haette sqanit still auf null gesetzt, so wie sie es beim ersten Lauf tat.
+# haette einen Team-Workspace still auf null gesetzt, so wie sie es beim ersten Lauf tat.
 NICHT_TASKS = ('erledigt', 'done', 'journal', 'briefing', 'note', 'notiz',
                'fokus', 'focus', 'inbox', 'plan', 'archiv', 'historie')
 AKTIV = ('aktiv', 'in arbeit', 'in progress', 'läuft', 'laeuft')
@@ -84,7 +84,7 @@ def sprache(root: Path):
 
 
 def person(root: Path):
-    """Wer sitzt hier? In geteilten Workspaces (sqanit) haengen Aufgaben an der
+    """Wer sitzt hier? In geteilten Team-Workspaces haengen Aufgaben an der
     Person, nicht am Repo. Abgeleitet aus der Git-Mail gegen die vorhandenen
     team/-Ordner — findet sich keiner, bleibt die Personen-Ebene einfach aus."""
     if not (root / 'team').is_dir():
@@ -109,7 +109,7 @@ def task_file(root: Path, wer=None):
     return None
 
 
-# Bewusst KEINE Owner-Ebene: es gab sie kurz und sie holte aus sqanit zusaetzlich
+# Bewusst KEINE Owner-Ebene: es gab sie kurz und sie holte aus einem Team-Workspace zusaetzlich
 # jedes Projekt mit `owner: luka` (seo, website — zusammen 8 Punkte). Luka hat sie
 # am 15.08. wieder gestrichen, und das ist die sauberere Trennung: ein geteilter
 # Workspace unterscheidet zwischen der Aufgabenliste EINER Person und dem Stand
@@ -168,7 +168,7 @@ def tasks(path: Path, skip_rollup: bool):
         if 'DD.MM.' in raw or '#kategorie' in raw:   # die Format-Vorlage
             continue
         # Nur FETT AM ZEILENANFANG ist die Ueberschrift. Ungeankert schnappte sich
-        # ein "**nach**" mitten im Satz die ganze Zeile — eine sqanit-SEO-Aufgabe
+        # ein "**nach**" mitten im Satz die ganze Zeile — eine SEO-Aufgabe eines Satelliten
         # stand danach als Wort "nach" in der Liste.
         b = re.match(r'\*\*(.+?)\*\*', raw)
         txt = b.group(1) if b else raw
@@ -194,7 +194,7 @@ def satellites(root: Path):
         if not (d / 'CLAUDE.md').is_file():
             continue
         # Genauso zaehlen wie beim Oeffnen dort, sonst widerspricht sich das
-        # System selbst — die Zeile sagte einmal "sqanit 3" bei 11 beim Oeffnen.
+        # System selbst — die Zeile sagte einmal "3" bei 11 beim Oeffnen.
         f = task_file(d, person(d))
         if f:
             found.append((d.name, len(tasks(f, skip_rollup=True))))
@@ -285,8 +285,8 @@ def main():
             zeilen.append(t9n['sats'] + ' · '.join(f'{n} {c}' for n, c in sats))
     liste = '\n'.join(zeilen)
 
-    # Die Anweisung muss mitreisen, weil in einem Satelliten die CLAUDE.md von
-    # ~/dev NICHT gilt — eine Regel dort erreicht diesen Hook nie.
+    # Die Anweisung muss mitreisen, weil in einem Satelliten die CLAUDE.md des
+    # Haupt-Workspace NICHT gilt — eine Regel dort erreicht diesen Hook nie.
     if a.hook:
         # systemMessage wird dem Nutzer SOFORT angezeigt, ohne dass er etwas
         # tippen muss; blosses stdout landet nur im Kontext und ist damit erst

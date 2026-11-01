@@ -11,6 +11,11 @@ A short close in the evening. Loads the context itself, shows a finished proposa
 
 Everything the user sees (proposal, confirmation, entries written into `context/` files) is written in `config.yaml → language` (canonical rule: CLAUDE.md).
 
+Read `context/config.yaml → dashboard.enabled` before loading context; a missing setting
+means `true`. With `dashboard.enabled: false`, skip the dashboard entirely: no render or
+open, no dashboard template/cache/contract reads or writes, no Node/runtime requirement,
+and no missing/stale today.html warning. The day review and state-file updates still run.
+
 ---
 
 ## Phase 1 — load context (automatic, parallel)
@@ -81,7 +86,7 @@ The user corrects (strike, add, supply an outcome). No catalogue of questions �
 
 **B) `context/PROJECTS.md`** — only for status-relevant updates. **Back up first** (CLAUDE.md safeguard 3): `mkdir -p context/.backup` + copy the three core files (`PROJECTS.md`, `STATUS.md`, `JOURNAL.md`) there, one generation each is enough. Then: status line (replace), blockers, timeline, "Last updated:".
 
-**C) `context/STATUS.md`** — this is where the work lives: completed tasks to "Recently Done" (max 6, older ones out), tick off day plan items, create new tasks from the conversation. Pull the dashboard along (rule 1).
+**C) `context/STATUS.md`** — this is where the work lives: completed tasks to "Recently Done" (max 6, older ones out), tick off day plan items, create new tasks from the conversation. Pull the dashboard along (rule 1) only when dashboard.enabled is true; false means no render, open, Node check or missing-dashboard warning.
 
 **D) Git backup (silent, never blocking)** — versioning without git knowledge: the day's state moves into your own private repo, "nothing gets lost" becomes provable, and scheduled runs in the cloud only see what has been pushed.
 

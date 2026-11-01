@@ -55,7 +55,7 @@ def bestand(wurzel, maschinenweit):
     unter _claude-template/, weil sie erst beim Ausliefern zu .claude/ werden.
 
     Global und Plugins NUR bei einem Workspace mit eigener Router-Datei. Sie
-    liegen auf der Maschine, nicht im Ordner -- susanns CLAUDE.md hat nicht zu
+    liegen auf der Maschine, nicht im Ordner -- die CLAUDE.md eines Satelliten hat nicht zu
     verantworten, dass hier `hyperframes` installiert ist. Der erste Lauf am
     08.08. meldete genau das als 80 Luecken je Satellit und war damit wertlos.
     """
@@ -78,9 +78,11 @@ def bestand(wurzel, maschinenweit):
 
 
 def karte(wurzel):
-    """Die Routing-Karte: eigene Datei, sonst die CLAUDE.md."""
-    eigen = wurzel / 'reference/skill-router.md'
-    dateien = [eigen] if eigen.is_file() else []
+    """Die Routing-Karte. Ab 09/2026 steht die Tool-Tabelle in reference/tools.md,
+    damit die CLAUDE.md nur noch Struktur zeigt -- beide zaehlen als Karte."""
+    dateien = [d for d in (wurzel / 'reference/skill-router.md',
+                           wurzel / 'reference/tools.md',
+                           wurzel / 'context/eigene-skills.md') if d.is_file()]
     for name in ('CLAUDE.md', 'AGENTS.md'):
         f = wurzel / name
         if f.is_file() and not f.is_symlink():

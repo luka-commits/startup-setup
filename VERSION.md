@@ -1,6 +1,18 @@
 # Version
 
-**v1.13-open** · as of 2026-08-08
+**v1.14-open** · as of 2026-10-26
+
+Company module: optional company context and account templates, inbox/reply/design/offer/pre-call
+skills, neutral offer rendering, default read-only CRM context with optional repo accounts,
+and explicitly opted-in macOS inbox drafts on mail arrival, a daily safety sweep and self-only
+morning mail through the user's Microsoft 365 connector with daily send evidence.
+Separate read/send sessions and a one-use PreToolUse guard restrict sending to the gated
+brief at the configured own address; customer replies stay drafts. Offline preview remains available.
+Background jobs are restricted to one configured host; knowledge flows from laptop
+edits/pushes to runner fast-forward pulls, with ignored runtime writes only.
+The dashboard remains enabled by default; company setup offers the simpler text/mail-only path.
+Personal use stays available without the module; no account is connected or schedule installed
+by this update.
 
 Open variant. Built on the same skeleton as the restricted corporate edition, but without plugin and connector restrictions.
 

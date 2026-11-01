@@ -73,7 +73,7 @@
 
   <div class="card sys">
     <h2>.claude/ <span class="tag swap">interchangeable</span></h2>
-    <p>The machinery: the commands <code>/morning</code>, <code>/eod</code>, <code>/ingest</code>, <code>/email</code>, <code>/setup</code> and the permissions. Hidden folder, comes with the repo. You change nothing here; requests for adjustments go to the contact person in <code>VERSION.md</code>.</p>
+    <p>The machinery: <code>/morning</code>, <code>/eod</code>, <code>/ingest</code>, <code>/email</code>, <code>/setup</code> and permissions. Optional company skills: <code>/inbox</code>, <code>/reply</code>, <code>/design</code>, <code>/offer</code>, <code>/pre-call</code>. Hidden folder, comes with the repo. Requests for adjustments go to the contact person in <code>VERSION.md</code>.</p>
   </div>
 
   <div class="card state">
@@ -86,8 +86,14 @@
       <div class="f"><b>JOURNAL.md</b><span>What happened, what was decided, newest entries at the top</span></div>
       <div class="f"><b>PERSONAL.md</b><span>Non-project things (goals, notes to yourself)</span></div>
       <div class="f"><b>EMAIL_STYLE.md</b><span>Your mail style, which <code>/setup</code> derives from your sent mails</span></div>
-      <div class="f"><b>today.html</b><span>The dashboard that <code>/morning</code> rebuilds every day</span></div>
+      <div class="f"><b>company/</b><span>Optional: company facts, pricing, technical knowledge, processes and approved design/assets. Filled from your own sources.</span></div>
+      <div class="f"><b>today.html</b><span>Optional dashboard, rebuilt only when dashboard.enabled is true. Company setup offers the simpler disabled path.</span></div>
     </div>
+  </div>
+
+  <div class="card mat">
+    <h2>accounts/ <span class="tag yours">YOURS · OPTIONAL</span></h2>
+    <p>Only with <code>company.accounts_source: repo</code>: one file per customer or lead case, with originals in <code>mails/</code>, <code>calls/</code> and <code>documents/</code>. Default <code>accounts_source: crm</code> keeps lead records in HubSpot and writes no local account files, mail copies, lead lists or per-lead call notes. At most one task line stays in STATUS; generated offers/one-pagers go to <code>projects/&lt;slug&gt;/outputs/</code> or <code>_tmp/</code>.</p>
   </div>
 
   <div class="card mat">
@@ -114,6 +120,7 @@
       <div class="f"><b>tools.md</b><span>The two recommended tools: firecrawl (web content) and playwright (browser)</span></div>
       <div class="f"><b>plugins.md</b><span>Optional extensions, allowed and described, but not necessary</span></div>
       <div class="f"><b>scripts/</b><span>Small helpers that the system files away itself</span></div>
+      <div class="f"><b>scripts/mail-trigger.applescript · inbox-run · morning-run · send-self · inbox-install</b><span>Only background.host runs jobs: drafts on mail arrival, one weekday sweep, and a morning brief to self. Laptop edits/pushes knowledge; runner pulls clean state and writes ignored progress. Configure the business-account Mail rule manually; install only on the runner. Logs under _tmp/.</span></div>
     </div>
   </div>
 

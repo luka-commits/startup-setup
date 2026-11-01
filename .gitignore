@@ -18,6 +18,13 @@ context/.backup/
 context/.mail_cache.json
 context/.mcp_cache.json
 context/.triage_ledger.json
+context/company/inbox-state.json
+context/.morning-ledger.jsonl
+context/.morning-send.lock
+context/.morning-installed.json
+# Repo mode only: raw account mail is private; CRM mode must not produce it at all.
+accounts/**/mails/*
+!accounts/_template/mails/.gitkeep
 context/today.html
 # /audit writes this — it is a result about ONE machine and must never
 # travel with the package: it carries absolute paths and someone else's findings.

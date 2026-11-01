@@ -120,3 +120,15 @@ More commands are not better.
 A system with a handful of commands that all get used is worth considerably more than one with twenty where nobody remembers what they do. Every command you do not use makes the list harder to read and the decision harder about which one you actually need right now.
 
 So: when in doubt, create nothing. Keep saying it by hand in the chat. When it annoys you for the third time that you have to explain it, the moment has come, and by then you also know pretty precisely what the command has to look like.
+
+## 6. The architecture decisions behind it
+
+These are the lessons the system was built from. Add to them in one or two sentences whenever a session settles a real architecture decision.
+
+**A second time window or a second skill is usually a crutch.** Check first whether an adaptive parameter in the existing skill solves the same thing. That is how the old `/inbox-triage` became part of `/morning`: the window defaults to 24 hours and widens itself only on a real gap.
+
+**Real redundancy versus a legitimate second perspective.** Two places holding the same fact are only a problem if one of them could disappear without replacement. A state snapshot, an action list and a long-term history are three views, not three copies.
+
+**"One-pager" applies to the calendar tab only** (17.07.). A day has a fixed shape and is guaranteed to fit on one screen, so scrolling there is a defect. Everywhere else the requirement collides with the no-ranking rule: a task list that shows everything open cannot fit on one screen at twenty tasks, cutting it violates the rule and shrinking it makes it unreadable. A list that scrolls is not a bug, and a test with thin demo data proves nothing about height.
+
+**Scaling** (20.07.). The living files are working memory, and their cost depends on the active inventory, not on the history. Every growth vector has a brake: journal rotation, task hygiene, project archiving, ledger pruning. After three years a `/morning` run costs what it cost on day one. The real limit is roughly twelve to fifteen simultaneously active projects — beyond that the answer is a second workspace, never splitting the living files per project, which would create two truths and N reads per run.

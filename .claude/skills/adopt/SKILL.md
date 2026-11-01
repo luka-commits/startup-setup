@@ -23,6 +23,10 @@ Deshalb, ohne Ausnahme:
 
 **Der Selbsttest:** Wenn am Ende jemand `/ingest` sagt und die Datei landet nicht in `inputs/`, war der Umbau nicht fertig, egal wie aufgeräumt es aussieht.
 
+## Vorhandene Werkzeuge zuerst
+
+Vor eigener Automatisierung die vorhandenen Scripts und den Render-Vertrag des Ziel-Workspaces prüfen. Ein vorhandener Planer, Renderer oder Inventar-Leser wird wiederverwendet. Vor einem neuen Leser die echten Daten und ihr Format ansehen; er muss vorhandene Einträge richtig lesen, statt sie für ein erwartetes Format umzuschreiben.
+
 ## Warum das der heikelste Ablauf im ganzen System ist
 
 Ein Umbau ist unumkehrbar, wenn man ihn nicht umkehrbar baut. Drei Wege in den Schaden, alle drei real erlebt:
@@ -73,7 +77,7 @@ Der Plan zeigt dazu vier Dinge. Aus jedem wird eine Frage, nie eine Bewegung:
 Ein `work/`, in dem alles zusammenliegt, ist der Normalfall bei gewachsenen Ordnern. Die Trennung lohnt sich, weil `inputs/` beantwortet, **was der Kunde geschickt hat** — die Frage, die drei Monate später kommt und dann niemand mehr belegen kann.
 
 ```
-node reference/scripts/adopt-plan.js --root <pfad> --herkunft projects/<gruppe>/<projekt>/work
+node reference/scripts/adopt-plan.js --root <pfad> --herkunft projects/<slug>/work
 ```
 
 **Geurteilt wird auf der ERSTEN Ebene unter `work/`, nie tiefer.** Das ist der ganze Trick, und er wurde teuer gelernt: pro Datei entstehen Hunderte Rückfragen, pro Blattordner immer noch dutzende und lauter Unsinn — jede fremde CSS-Datei einer geklonten Website galt als „selbst geschrieben". Auf der ersten Ebene sind es zwei Fragen, und die Urteile stimmen. Ein Mensch denkt genauso: „der website-Ordner ist eine Kopie, ernaehrung ist ein Vorhaben."
@@ -115,7 +119,17 @@ Dann der Reihe nach:
 
 Bricht etwas mittendrin ab: das Manifest sagt, was schon passiert ist. Rückbau heißt, die Liste rückwärts abzuarbeiten.
 
-## Schritt 3b — Die Ausstattung nachziehen
+## Schritt 3b — Verweise vor und nach dem Umbau prüfen
+
+Vor der ersten Bewegung mit einem vorhandenen Prüfer oder einem kleinen Script pfadartige Verweise auf fehlende Ziele erfassen. Den Ausgangsstand nach Datei und Zielpfad speichern, nicht nach Zeilennummer. Nach jeder Bewegung nur **neu** gebrochene Verweise beheben. Dabei auch Scripts ohne Dateiendung, zur Laufzeit zusammengesetzte Pfade, relative Pfade verschobener Dateien und `.gitignore` prüfen. Historische Pfade nicht umschreiben.
+
+Vor einem Dateivergleich Symlinks auflösen: Zwei scheinbare Kopien können dieselbe Datei sein. Ein vermeintliches Duplikat darf nicht als Original gelöscht werden, wenn ein Skill-Link darauf zeigt.
+
+Material nach seinem Inhalt zuordnen. Ein vorhandenes `reference/` wird nicht pauschal zu `inputs/`: erst prüfen, was erhalten wurde und was eigene Arbeit ist. Das Zielschema bleibt `inputs/`, `work/`, `outputs/`; gemischtes Material wird getrennt oder als offene Frage benannt.
+
+In einem geteilten Workspace vor Nutzung von Zugangsdaten den Besitzer und Zweck des Schlüssels prüfen; für projektbezogene Zugänge eindeutige Namen verwenden. Zustandsdateien nur anlegen, wenn ihr Füller feststeht. Laufende Jobs und ihre Zeitfenster vor Pfadänderungen prüfen.
+
+## Schritt 3c — Die Ausstattung nachziehen
 
 Struktur allein ist nicht übernommen. Ein frisch aufgesetzter Workspace hat auch **Werkzeuge**: installierte Plugins, vorhandene CLIs, verbundene Connectoren, hinterlegte Zugänge. Ein Ordner mit perfekter Ordnerlogik und ohne Werkzeuge ist ein halber Umbau.
 
@@ -155,7 +169,7 @@ node reference/scripts/workspace-audit.js --root <pfad>
 node reference/scripts/inventory.js
 ```
 
-**Die Abnahme, drei Hälften:**
+**Die Abnahme hat drei Teile:**
 
 1. **Struktur** — das Audit darf keine `act`-Dimension melden, die durch den Umbau entstanden ist. Besonders `Erreichbarkeit`: tote Verweise sind die typische Umbau-Narbe.
 2. **Schema** — kein Projekt führt mehr einen Ordnernamen, den das System nicht kennt. Dafür **denselben Planer noch einmal laufen lassen**, der den Umbau eröffnet hat:
@@ -169,7 +183,7 @@ node reference/scripts/inventory.js
    Was übrig bleibt, ist entweder eine bewusste, im Bericht benannte Ausnahme oder ein vergessener Umbau. Ein drittes gibt es nicht.
 3. **Ausstattung** — die Setup-Kachel im Dashboard zeigt die Pflichtschritte auf 100 %.
 
-Erst wenn beides steht, ist der Ordner ununterscheidbar von einem frisch aufgesetzten. Bleibt etwas offen, gehört es benannt statt weggelächelt: welcher Punkt, warum er offen ist, und was ihn schließen würde.
+Erst wenn alle drei Teile stehen, ist der Ordner ununterscheidbar von einem frisch aufgesetzten. Bleibt etwas offen, gehört es benannt: welcher Punkt, warum er offen ist, und was ihn schließen würde.
 
 ## Schritt 5 — Berichten
 

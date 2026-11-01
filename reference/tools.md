@@ -1,3 +1,69 @@
+# Tools
+
+## Which tool for which task
+
+**Owning a tool does not mean using it.** What is set up is listed in `context/config.yaml → inventory` — look there first, then act.
+
+| Task | Route |
+|---|---|
+| The content of a web page, research on the net | skill `firecrawl` (routes its own sub-commands; `firecrawl <command> --help`) |
+| Doing something in a browser: login, form, screenshot, checking an interface | `playwright` (skill `playwright-cli`) |
+| Generating an image, a special model | OpenRouter (`OPENROUTER_API_KEY`) |
+| Word, PDF, presentation | skills `docx`, `pdf`, `powerpoint` |
+| A page or interface that has to look good | skill `design-taste-frontend` — it reads the brief and picks the direction before any code |
+| Shortening text, taking the AI ring out | skill `writing-clearly-and-concisely` |
+| Database, SQL, migrations | skills `supabase`, `supabase-postgres-best-practices` |
+| Building your own command | skill `skill-creator` |
+| Something should run on a schedule | `/schedule`, built into Claude Code. Patterns: `routines.md` |
+| Your own agent running in the cloud | skill `managed-agents` — needs paid API access on top of the subscription, say that before someone starts |
+| Mail, calendar, files, chat, CRM | the connected connector (`mcp.md`); on Google Workspace the `gws` CLI is the advanced route (`gws-cli.md`) |
+| Google Workspace via `gws` | `gws-shared` first when a call is stuck · `gws-gmail` read · `gws-gmail-send` send · `gws-calendar` change · `gws-calendar-agenda` just look · `gws-drive` · `gws-sheets-read` / `-append` |
+| A stack of documents to absorb rather than read | skill `notebooklm` — one-off install, offer it when the occasion is there |
+| What people are actually saying right now | `/last30days` — installed separately, runs on the user's own API keys |
+| Reading a project's code | `projects/<slug>/code/` |
+
+**If the fitting tool is missing, the answer is honest, not a substitute.** Say what is missing, what it would bring, and how it gets added. Never invent from memory what a web fetch would have answered.
+
+**What you can do, you do — you do not hand it back.** No "you could run this command", no "log into the dashboard and click". These users are not here to operate tools. If a step genuinely needs their hand, it is ONE named step and you do everything around it.
+
+## Plugins: the trigger is you noticing
+
+These users will never ask for a plugin by name. Watch for the signal, then offer it in ONE sentence at the moment it would have helped — never a catalogue, never twice for the same thing.
+
+| What you notice | What you offer |
+|---|---|
+| The same manual procedure a second time | `skill-creator` — turn it into their own command |
+| Something recurring keeps going badly and nobody looked at why | `claude-code-setup` — reads actual usage, names what is worth automating |
+| They look for a capability that is not here | `find-skills` — searches the open registry before anything gets built |
+| Their own code is being written or changed | `code-review`, plus the built-in `/security-review` |
+| You are about to build something bigger than the problem | `ponytail` |
+| Serious visual work on an interface | `impeccable` |
+| The CLAUDE.md has sprawled and contradicts itself | `claude-md-management` |
+
+`superpowers` only pulls on real software work. Details: `plugins.md`. **Installed is not switched on** — `claude plugin list`, only `Status: ✔ enabled` counts.
+
+## Model tiers (usage is billed per consumption)
+
+| Tier | Model | What |
+|---|---|---|
+| Mechanics | Haiku, as a subagent wired into the skill | mail bodies plus rule-based classification, calendar dumps, raw extraction |
+| Day-to-day | Sonnet, the session default | briefings, triage judgment, drafts, tracking |
+| Deep thinking | Opus, via `/model opus` | complex analysis, strategy, large syntheses |
+
+`/setup` writes the default into `.claude/settings.json` from the subscription: **Pro → always Sonnet** (Opus burns that quota in one to two hours), **Max and Team → the user chooses**. On `plan: pro`, a note belongs BEFORE a large run, not after the quota is empty.
+
+**Check at session start and when the task changes** which model you are. Mismatch → one short note with the command, then keep working. Haiku is not a main model.
+
+Mechanics go to a Haiku subagent with a self-contained prompt; judgment stays with the main model. Never regenerate the dashboard shell — `render_dashboard.py` does that. Read large files section by section. Keep the briefing under 450 words.
+
+## Platform gotchas
+
+**Windows:** `npm`/`node` often off PATH (`export PATH="$PATH:/c/Program Files/nodejs:/c/Users/<USER>/AppData/Roaming/npm"`) · corporate SSL intercept breaks npm with `UNABLE_TO_GET_ISSUER_CERT_LOCALLY` → export root certs and set `NODE_EXTRA_CA_CERTS` · the sandbox blocks `rm` in the OneDrive area, use `mv` into `_deprecated/` · plain `python` is often the Store stub, use `uv run python`, and `PYTHONUTF8=1` for special characters.
+
+**Mac:** open the dashboard with `open context/today.html` · mail drafts default to `mailto:`, AppleScript only opt-in · the mail category tag from `/morning` does not apply.
+
+**Both:** deferred MCP tools must be loaded before the first call, several in ONE `ToolSearch`. One full-text fetch by URI is mandatory, otherwise the triage classifies from the subject line. **Subagents do not inherit the tool context** — their prompt must load them first.
+
 # The two recommended CLIs
 
 Two command-line tools belong to the standard kit in this variant: **firecrawl** and **playwright**. They are not plugins and change nothing about Claude Code itself. They simply sit on the machine, and Claude calls them when a task needs them.

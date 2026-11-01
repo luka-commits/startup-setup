@@ -1,6 +1,6 @@
 ---
 name: email
-description: "Helps write business emails in the user's personal style, English or German: takes context (recipient, subject, message), produces a short direct draft with signature from config.yaml, then creates it via the configured draft method after an OK — never sent automatically. Trigger: /email, 'write a mail'."
+description: "Writes personal mail in the user's own style, then creates a draft via the configured method after an OK. Never sends. Trigger: /email, 'write a personal mail'. With the company module enabled, business replies belong to /reply."
 ---
 
 # Email Skill — Draft in the User's Personal Style
@@ -15,7 +15,10 @@ description: "Helps write business emails in the user's personal style, English 
 
 ## Purpose
 
-Generate business mail drafts (EN + DE) in the learned personal style. User gives context → draft in chat → after OK, a draft opened in the mail program.
+Generate personal mail drafts (EN + DE) in the learned personal style. User gives context → draft in chat → after OK, a draft opened in the mail program.
+When `company_module.enabled` is true, route business replies to `/reply` before drafting;
+company facts and voice come from `context/company/`. Without the optional module,
+this skill remains the general mail-draft route.
 
 ## Trigger
 

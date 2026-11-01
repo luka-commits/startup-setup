@@ -1,0 +1,65 @@
+/* Only pricing layout; fonts, colors and spacing come from the central design. */
+@page { size: A4; margin: var(--s5); }
+.pricing-document {
+  box-sizing: border-box;
+  max-width: 820px;
+  margin: 0 auto;
+  padding: var(--s8) var(--s6) var(--s6);
+}
+.pricing-document *, .pricing-document *::before, .pricing-document *::after {
+  box-sizing: border-box;
+}
+.logo { text-align: right; margin-bottom: var(--s6); }
+.logo svg { height: 32px; width: auto; }
+.intro, .callout, .disclaimer {
+  background: var(--soft);
+  border: 1px solid var(--border);
+  padding: var(--s4);
+  margin-top: var(--s4);
+}
+.intro p, .callout p { margin: 0; }
+.intro p + p { margin-top: var(--s3); }
+.section { margin-top: var(--s6); }
+.header-rule, .section-rule {
+  border: 0;
+  border-top: 1px solid var(--border);
+  margin: var(--s4) 0;
+}
+.section-title { color: var(--t1); font-weight: 600; }
+.section-title .secnum { color: var(--accent); margin-right: var(--s3); }
+.section-title .sectag { color: var(--t3); }
+.section-sub { color: var(--t3); font-size: 13px; margin: var(--s2) 0 var(--s4); }
+.overview-box { padding-left: var(--s5); }
+.overview-box li { margin: var(--s2) 0; }
+.feature-label, .terms-label { font-weight: 600; color: var(--t1); margin: var(--s5) 0 var(--s2); }
+.fl-note { font-weight: 400; color: var(--t3); }
+.kv-table td:first-child { font-weight: 600; color: var(--t1); }
+.data-table th:last-child, .data-table td:last-child, .tier-table td:not(:first-child),
+.kv-table td:last-child { text-align: right; font-family: var(--mono); }
+.code-table th:not(:first-child), .code-table td:not(:first-child) {
+  text-align: right; font-family: var(--mono);
+}
+.prepared-by { margin-top: var(--s2); }
+.page-footer { color: var(--t3); font-size: 11px; margin-top: var(--s6); padding-top: var(--s3); border-top: 1px solid var(--border); }
+.print-bar {
+  position: sticky; top: 0; background: var(--surface);
+  border-bottom: 1px solid var(--border); padding: var(--s3) 0;
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3);
+  font-family: var(--font); font-size: 12px; color: var(--t3);
+}
+.print-btn {
+  background: var(--accent); color: var(--surface); border: 0;
+  border-radius: var(--r-sm); padding: var(--s2) var(--s4);
+  font-family: var(--font); font-size: 13px; cursor: pointer;
+}
+.print-btn:hover { background: var(--accent-hover); }
+@media print {
+  .print-bar { display: none; }
+  .pricing-document { padding: 0; max-width: none; }
+  .section, table { break-inside: avoid; }
+}
+@media (max-width: 600px) {
+  .pricing-document { padding: var(--s4); }
+  table.t { font-size: 11px; }
+  table.t th, table.t td { padding: var(--s2); overflow-wrap: anywhere; }
+}

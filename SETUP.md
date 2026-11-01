@@ -18,13 +18,102 @@ Browser logins (OAuth, connectors) you do yourself, the rest Claude can take ove
 
 ---
 
+## Optional company module
+
+During `/setup`, you can add business reply drafts and company documents. This is optional;
+the personal workspace works without it. To enable it after setup, say "enable the company
+module" and follow this same checklist:
+
+During `/setup`, read the setup skill's `references/company-module.md` for the company
+step. That reference is archived with the setup skill when personalization finishes.
+
+1. Fill `context/company/` with confirmed company facts, prices (or "ask the owner"),
+   technical sources and processes. Supply owner-written originals for voice and approved
+   logos, colors, fonts and example documents under `context/company/design/assets/`.
+   The offer renderer needs the approved `document.css` there. No invented brand or prices.
+2. Connect your own Microsoft 365 account using `reference/mcp.md`; connect HubSpot read-only
+   for default CRM mode (optional in repo mode). Verify mailbox identity and inbox, sent and drafts access. Confirm an
+   initial scan window. Record `company_module.enabled`, `mailbox` and `initial_since`
+   (ISO timestamp with timezone) in `context/config.yaml`. Missing access is blocked.
+3. With your approval, test one Outlook reply draft and read it back by its real draft ID.
+   Sending stays with you. `/reply` handles business, `/email` personal mail. Choose
+   `company.accounts_source`, default `crm`: CRM mode keeps lead records in HubSpot;
+   repo mode keeps account files here using `accounts/README.md` and `_template/`.
+   CRM mode writes no account files, mail copies, lead lists or per-lead call notes;
+   at most one task line stays in STATUS. Offers/one-pagers go to
+   `projects/<slug>/outputs/` or `_tmp/`. Missing HubSpot access is a named gap.
+4. Separately choose whether to grant standing business-mail read/draft permission:
+   `company_module.background_inbox: true`. Configure and verify the user's headless
+   connector read/draft allow rules using exact names from `/mcp` or ToolSearch;
+   an interactive connection alone is not proof. No send or CRM
+   write permission is needed. Denied access must report blocked.
+5. First answer "Is this the machine that runs in the background?" Only on yes, inspect
+   `reference/scripts/inbox-install --dry-run` on macOS. Only when you choose to
+   install, run `reference/scripts/inbox-install`. Business mail arrival triggers intake
+   through an Apple Mail rule; one weekday safety sweep runs at `morning_mail.time` minus
+   00:10. There is no repeating inbox polling schedule. Keep the Mac awake and Apple Mail
+   running with the business account. The installer supplies the script; configure the
+   rule manually: Mail → Settings → Rules → Add Rule → Every Message → Run AppleScript →
+   mail-trigger. Restrict it to the business account. No mail content enters the command.
+   Logs are under `_tmp/`; installation alone does not prove a draft. Remove the job with
+   `reference/scripts/inbox-install --uninstall`. Other systems use manual `/inbox`.
+   A Mail rule can fail to fire; the daily sweep and the morning brief's "Not yet handled"
+   line catch that.
+6. Separately choose the self-only morning brief. Set `morning_mail.enabled`, `to` and
+   weekday local `time` (default `08:00`); the address must equal `user.email` or a verified
+   `user.own_addresses` entry. Follow `reference/morning-mail.md` for the user's own
+   Microsoft 365 connector and explicit headless read/send allow rules. Find exact tool
+   names with `/mcp` or ToolSearch; set `MORNING_READ_TOOLS` and `MORNING_SEND_TOOL` on the
+   runner. The organisation may disable its send tool: ask the administrator to enable
+   it; until then the brief is blocked, never silently skipped. Preview both plists with `--dry-run`, or one
+   with `--dry-run --job morning`. Only explicitly enabled jobs install when you choose to
+   run the installer; `--uninstall` removes both. Only this installed information brief
+   may send to self. Customer replies stay drafts. It never creates drafts or changes
+   tasks, CRM or calendar. Dry-run is no live delivery proof.
+7. For the simple company path, `/setup` proposes `dashboard.enabled: false` and records
+   your answer before checking dashboard prerequisites. With false, briefing, day review,
+   state updates and session start skip dashboard render/open and missing-file warnings;
+   no Node is required for the dashboard. Other tools may have separate prerequisites.
+   The package default remains true; its dashboard code/templates stay available.
+
+## Laptop + always-on Mac
+
+Run `/setup` normally on the laptop; answer no to the background-machine question and
+never run `inbox-install` there. Use the same private repo on both machines.
+
+1. On the Mac mini, enable Remote Login and Screen Sharing in System Settings. From the
+   laptop, connect with Screen Sharing and complete the mini's setup there.
+2. Read its identity with `scutil --get LocalHostName`. Before cloning/installing,
+   record that value as `background.host` on the laptop and push the knowledge/config.
+   Clone that repo on the mini. The installer records the same local host without changing
+   an already matching value and refuses another configured host.
+3. Sign into Claude on the mini with the same Claude account. Account connectors appear
+   on both machines; verify headless read/draft access and the morning send tool's allow
+   rule on the mini separately, using exact names from `/mcp` or ToolSearch. Configure
+   its Apple Mail business account and the manual rule above, then run `inbox-install`
+   only there after explicitly enabling the desired jobs.
+4. Set energy/session options to prevent sleep, start after power failure and use automatic
+   login. Add Apple Mail, and nothing else, as a login item. The launchd jobs are installed
+   separately and need no extra login items.
+5. Edit and push knowledge from the laptop. Before each background run the mini attempts
+   `git pull --ff-only` only if its own checkout is clean. Dirty/failed sync logs a warning
+   and uses local knowledge; it never stashes, resets or merges. Runners never commit or
+   push. Background writes stay in ignored technical state and Outlook, with no STATUS
+   lines or tracked account material. Morning mail reads waiting drafts from Outlook.
+
+If installed with an empty host field, the installer records the mini's name locally;
+that tracked config change makes the checkout dirty. Copy the value to the laptop,
+push it there, and reconcile the mini's config deliberately before relying on pulls.
+No automatic cleanup or publish is performed. Uninstalling on another configured host
+is refused too; use the runner machine.
+
 ## 0. Requirements
 
-Five building blocks, once per machine:
+Core tools, plus the optional dashboard runtime, once per machine:
 
 - **git** fetches the repo and keeps it up to date.
 - **GitHub account + GitHub CLI (`gh`)** — your workspace lives in a private GitHub repo: that is where you fetch it from, and that is where the end of day backs up your state (your account, your access). The CLI handles the login once, after that nothing ever asks for a password again.
-- **Node.js** runs the additional tools and renders the dashboard. Without Node everything except the dashboard file works.
+- **Node.js** is needed for the enabled dashboard or other selected tools that require it. With `dashboard.enabled: false`, it is not a dashboard prerequisite; morning mail and automatic replies work without it.
 - **Claude Code** is the assistant itself.
 - **Claude Cowork** is where you connect your mailbox and calendar, and it is the one item on this list people miss. Nothing on your machine reaches your mail on its own: the connection is made once in Cowork (Settings → Connectors, sign in with your work account), and Claude Code then uses the same connection. Without it the morning briefing still runs, but it knows neither your appointments nor your inbox, which is most of what makes it worth having. It comes with the same subscription as Claude Code, there is nothing extra to buy. **The setup walks you through it in step 7.2** — you do not have to prepare anything, you only have to know that this step is coming and that it needs your sign-in.
 
@@ -36,13 +125,15 @@ Five building blocks, once per machine:
 # Homebrew, if not already present
 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
 
-brew install node git gh
+brew install git gh
+# Default dashboard path only; skip for dashboard.enabled: false unless another chosen tool needs Node
+brew install node
 curl -fsSL https://claude.ai/install.sh | bash
 ```
 
 **Windows:**
 
-1. Install Node.js LTS from [nodejs.org](https://nodejs.org) (standard installer, accept all defaults).
+1. If using the enabled dashboard or another tool that needs Node, install Node.js LTS from [nodejs.org](https://nodejs.org). With `dashboard.enabled: false`, skip this dashboard prerequisite.
 2. Install Git for Windows from [git-scm.com/downloads/win](https://git-scm.com/downloads/win). Claude Code uses the Git Bash that comes with it as its shell, so this is not an optional step.
 3. GitHub CLI in **PowerShell**: `winget install GitHub.cli`
 4. Install Claude Code in **PowerShell**:
@@ -217,7 +308,7 @@ If that runs through, the setup is done. From tomorrow on, `/morning` is your da
 | `ls -a` shows a folder `_claude-template` instead of `.claude` | The package was shipped in the development state. Rename `_claude-template` to `.claude` (in Explorer/Finder: right-click → Rename), restart Claude Code. Not your fault. |
 | When cloning: "repository not found" | You are not unlocked yet, or `gh auth login` is missing. Pass on your username and check step 0. A typo in the address is the rarer case. |
 | In the evening: "push fails" or "nothing backed up" | No repo of your own was created during the setup. Say "create my own repo for me" in the chat, then it gets done. |
-| Dashboard doesn't appear | Node.js is missing or not on the PATH. Check `node --version`, otherwise step 0. The briefing in the chat runs anyway. |
+| Dashboard doesn't appear | With `dashboard.enabled: false`, this is expected; no check or warning is needed. If enabled, check the runtime with `node --version`, otherwise step 0. The chat briefing still works. |
 | No calendar, no mail in the briefing | Connector not connected. Say "connect my mailbox" in the chat, then Claude sets it up. Background: `reference/mcp.md`. |
 | Files with ` 2.` in the name turn up | The folder sits in a sync directory. Delete the conflict copies, move the repo to `~/code`, step 1. |
 | `npm install -g` fails with a permissions error | Do not repeat it with `sudo`. On Mac a Homebrew Node installation helps, otherwise set the npm prefix to a folder in your home directory. |

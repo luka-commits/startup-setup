@@ -8,10 +8,39 @@ That is the real advantage: you decide what gets connected. Connect Microsoft 36
 
 ## The promise up front
 
-> ### Nothing is ever sent and nothing is ever written into the calendar
-> The system creates **drafts**. Sending happens by hand, with one click in your mail program. Appointments are read, never created, changed or cancelled. Not even when a connector could technically do it. If you want that anyway, Claude will tell you that this decision deliberately stays with you.
+> ### Customer replies stay drafts; the calendar stays read-only
+> Sending replies happens by hand. The one exception is an explicitly installed morning
+> information brief, sent only to the configured own address, only after the user installs
+> it, through the user's own Microsoft 365 connector under the one-use send guard.
+> Customer send/reply/forward calls are denied. Appointments are never created, changed or cancelled.
 
-Also unchanged: mail and calendar are only touched with your permission, and that permission applies per session. Sensitive topics (HR, salary, performance) stay out.
+Mail and calendar need permission per session. The optional company module has one explicit
+exception: `company_module.background_inbox` records standing permission for business-mail
+reading and draft creation by `/inbox`. It grants no sending, calendar or CRM writes.
+Sensitive topics (HR, salary, performance) stay out.
+The morning installation separately grants read-only source access and self-only briefing
+delivery. It creates no drafts and changes no tasks or CRM. Connector permissions, consent,
+daily ledger and offline checks: [`morning-mail.md`](morning-mail.md).
+
+## Optional company access
+
+The company module needs the user's own Microsoft 365 inbox, sent mail and drafts, plus
+calendar reading for `/pre-call`. Discover actual connector capabilities; verify mailbox
+identity, pagination and a real Outlook draft creation/readback with the owner's approval.
+No draft tool or unreadable sent/drafts folder means blocked, never "nothing new".
+Background operation additionally needs explicit allow rules for the connector's exact
+read/draft tools and, for the separate self-only morning session, its exact send tool.
+Find names with `/mcp` or ToolSearch, configure the rules, and verify them on the runner.
+Set `MORNING_READ_TOOLS` to the allowed comma-separated read tools and `MORNING_SEND_TOOL`
+to the one discovered Microsoft 365 send tool. An organisation may disable sending;
+its administrator must enable the tool. Missing send access makes the brief blocked,
+never silently skipped. The guard still denies customer sends even with an allow rule.
+Test those permissions before relying on the schedule. Never bypass prompts or substitute a
+compose link for a verified Outlook draft. Default `company.accounts_source: crm` reads
+contact, company, deal and recent notes/emails/tasks from HubSpot plus Outlook threads;
+missing HubSpot access is a named gap. Only repo mode uses local account files. Do not
+copy CRM lead context, mail or call notes into this repo. HubSpot is read-only; each CRM write needs an
+explicit OK for that step. No connector is connected automatically by the package.
 
 ## What a connector is
 

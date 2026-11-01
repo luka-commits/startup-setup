@@ -1,0 +1,324 @@
+#!/usr/bin/env -S python3 -I
+"""Preview or explicitly install the workspace's inbox and self-mail morning jobs.
+
+--dry-run prints a valid plist array of both jobs, without writes or launchctl calls.
+--dry-run --job inbox|morning prints one plist for plutil -lint.
+Install selects only jobs explicitly enabled in config; --uninstall removes both
+workspace-owned jobs even after their config flags have been disabled.
+Inbox is event-driven through an Apple Mail rule, with one daily safety sweep.
+"""
+
+import argparse
+import hashlib
+import importlib.util
+import json
+import os
+from pathlib import Path
+import plistlib
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+sys.dont_write_bytecode = True
+ROOT = Path(__file__).resolve().parents[2]
+WORKSPACE = hashlib.sha256(str(ROOT.resolve()).encode()).hexdigest()
+MARKER = ROOT / "context/.morning-installed.json"
+MAIL_SCRIPT = Path.home() / "Library/Application Scripts/com.apple.mail/mail-trigger.applescript"
+MAIL_SOURCE = ROOT / "reference/scripts/mail-trigger.applescript"
+MAIL_OWNER = f"-- startup-setup Mail trigger: {WORKSPACE}\n"
+
+
+def helper():
+    path = ROOT / "reference/scripts/_morning_mail.py"
+    spec = importlib.util.spec_from_file_location("company_morning_mail", path)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def background_helper():
+    path = ROOT / "reference/scripts/_background.py"
+    spec = importlib.util.spec_from_file_location("company_background", path)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def make_jobs(config):
+    python = shutil.which("python3")
+    if not python:
+        raise ValueError("python3 is required")
+    configured_time = config.get("morning_mail", {}).get("time", "08:00")
+    if not isinstance(configured_time, str) or not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", configured_time):
+        raise ValueError("morning_mail.time must be HH:MM in local time")
+    hour, minute = map(int, configured_time.split(":"))
+    jobs = {}
+    for name, runner, skill in (("inbox", "inbox-run", "inbox"), ("morning", "morning-run", "morning")):
+        label = f"local.company-{name}.{WORKSPACE[:12]}"
+        program = ROOT / "reference/scripts" / runner
+        arguments = [python, "-I", str(program)]
+        if name == "inbox":
+            arguments += ["--trigger", "sweep"]
+            sweep_minutes = (hour * 60 + minute - 10) % (24 * 60)
+            sweep_hour, sweep_minute = divmod(sweep_minutes, 60)
+            day_offset = -1 if hour * 60 + minute < 10 else 0
+            calendar = [{"Weekday": (day + day_offset) % 7,
+                         "Hour": sweep_hour, "Minute": sweep_minute}
+                        for day in range(1, 6)]
+        else:
+            arguments += ["--automatic"]
+            calendar = [{"Weekday": day, "Hour": hour, "Minute": minute} for day in range(1, 6)]
+        plist = {
+            "Label": label,
+            "ProgramArguments": arguments,
+            "WorkingDirectory": str(ROOT),
+            "StartCalendarInterval": calendar,
+            "StandardOutPath": str(ROOT / f"_tmp/{name}-launchd.out.log"),
+            "StandardErrorPath": str(ROOT / f"_tmp/{name}-launchd.err.log"),
+            "ProcessType": "Background",
+        }
+        if name == "morning":
+            # Calendar events coalesce across sleep; login triggers immediately.
+            # Timer catches later connector recovery or wake without a missed slot.
+            # The automatic runner enforces weekday/time and the daily ledger.
+            plist.update(RunAtLoad=True, StartInterval=60)
+            # Exact tool names are non-secret setup choices, persisted for launchd's minimal environment.
+            plist["EnvironmentVariables"] = {key: os.environ[key] for key in
+                ("MORNING_READ_TOOLS", "MORNING_SEND_TOOL") if os.environ.get(key)}
+        jobs[name] = {"label": label, "runner": program, "skill": skill,
+                      "data": plistlib.dumps(plist),
+                      "path": Path.home() / "Library/LaunchAgents" / (label + ".plist")}
+    return jobs
+
+
+def atomic_write(path, data):
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(dir=path.parent, prefix="." + path.name, delete=False) as output:
+            temporary = Path(output.name)
+            output.write(data)
+            output.flush()
+            os.fsync(output.fileno())
+        os.replace(temporary, path)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+
+
+def ctl(*arguments):
+    return subprocess.run(["launchctl", *arguments], capture_output=True)
+
+
+def loaded(domain, job):
+    return ctl("print", domain + "/" + job["label"]).returncode == 0
+
+
+def unload(domain, job):
+    ctl("bootout", domain + "/" + job["label"])
+    for _ in range(50):
+        if not loaded(domain, job):
+            return
+        time.sleep(0.1)
+    raise RuntimeError("job remained loaded; its plist was preserved")
+
+
+def verify_ownership(job):
+    if not job["path"].exists():
+        return
+    existing = plistlib.loads(job["path"].read_bytes())
+    if (existing.get("Label") != job["label"] or
+            str(job["runner"]) not in existing.get("ProgramArguments", []) or
+            existing.get("WorkingDirectory") != str(ROOT)):
+        raise ValueError("existing job is not owned by this workspace; no changes made")
+
+
+def verify_mail_ownership():
+    if MAIL_SCRIPT.exists() and not MAIL_SCRIPT.read_text(encoding="utf-8").startswith(MAIL_OWNER):
+        raise ValueError("existing Mail script is not owned by this workspace; no changes made")
+
+
+def mail_script_data():
+    source = MAIL_SOURCE.read_text(encoding="utf-8")
+    python = shutil.which("python3")
+    if not python:
+        raise ValueError("python3 is required for the Mail trigger")
+    replacements = {"__WORKSPACE_ROOT__": str(ROOT),
+                    "__PYTHON_EXECUTABLE__": str(Path(python).absolute())}
+    for placeholder, value in replacements.items():
+        if source.count(placeholder) != 1:
+            raise ValueError("Mail trigger needs exactly one " + placeholder + " placeholder")
+        if "\n" in value or "\r" in value:
+            raise ValueError("Mail trigger paths must not contain line breaks")
+        # Each placeholder is inside an AppleScript string, not shell syntax.
+        escaped = value.replace("\\", "\\\\").replace('"', '\\"')
+        source = source.replace(placeholder, escaped)
+    if re.search(r"__[A-Z0-9_]+__", source):
+        raise ValueError("Mail trigger still contains an unresolved placeholder")
+    return (MAIL_OWNER + source).encode("utf-8")
+
+
+def rule_instructions():
+    return ('Mail → Settings → Rules → Add Rule → "Every Message" → '
+            '"Run AppleScript" → mail-trigger. Restrict this rule to the business account. '
+            'Keep Apple Mail running with that account; Claude reads messages through Microsoft 365.')
+
+
+def install(jobs, names, recipient, background, host):
+    domain = f"gui/{os.getuid()}"
+    snapshots = {name: (job["path"].read_bytes() if job["path"].exists() else None,
+                        loaded(domain, job)) for name, job in jobs.items() if name in names}
+    old_marker = MARKER.read_bytes() if MARKER.exists() else None
+    old_mail_script = MAIL_SCRIPT.read_bytes() if MAIL_SCRIPT.exists() else None
+    config_path = ROOT / "context/config.yaml"
+    old_config = config_path.read_bytes()
+    new_mail_script = mail_script_data() if "inbox" in names else None
+    mail_changed = False
+    changed = []
+    try:
+        # Recording the runner identity is part of this explicit installation,
+        # not a background write. The helper leaves an identical value untouched.
+        background.record_host(ROOT, host)
+        for name in names:
+            job = jobs[name]
+            job["path"].parent.mkdir(parents=True, exist_ok=True)
+            (ROOT / "_tmp").mkdir(exist_ok=True)
+            unload(domain, job)
+            changed.append(name)
+            atomic_write(job["path"], job["data"])
+            if ctl("bootstrap", domain, str(job["path"])).returncode:
+                raise RuntimeError("launchd could not load the selected job")
+            if name == "morning":
+                marker = {"workspace": WORKSPACE,
+                          "recipient": hashlib.sha256(recipient.casefold().encode()).hexdigest()}
+                atomic_write(MARKER, (json.dumps(marker, sort_keys=True) + "\n").encode())
+        if new_mail_script is not None:
+            MAIL_SCRIPT.parent.mkdir(parents=True, exist_ok=True)
+            mail_changed = True
+            atomic_write(MAIL_SCRIPT, new_mail_script)
+    except (OSError, ValueError, RuntimeError):
+        rollback_errors = []
+        for name in reversed(changed):
+            job = jobs[name]
+            try:
+                unload(domain, job)
+                previous, was_loaded = snapshots[name]
+                if previous is None:
+                    job["path"].unlink(missing_ok=True)
+                else:
+                    atomic_write(job["path"], previous)
+                    if was_loaded and ctl("bootstrap", domain, str(job["path"])).returncode:
+                        raise RuntimeError("previous job could not be reloaded")
+            except (OSError, RuntimeError) as exc:
+                rollback_errors.append(str(exc))
+        try:
+            if old_marker is None:
+                MARKER.unlink(missing_ok=True)
+            else:
+                atomic_write(MARKER, old_marker)
+        except OSError as exc:
+            rollback_errors.append(str(exc))
+        if mail_changed:
+            try:
+                if old_mail_script is None:
+                    MAIL_SCRIPT.unlink(missing_ok=True)
+                else:
+                    atomic_write(MAIL_SCRIPT, old_mail_script)
+            except OSError as exc:
+                rollback_errors.append(str(exc))
+        try:
+            if config_path.read_bytes() != old_config:
+                atomic_write(config_path, old_config)
+        except OSError as exc:
+            rollback_errors.append(str(exc))
+        if rollback_errors:
+            raise RuntimeError("installation failed; rollback incomplete: " + "; ".join(rollback_errors))
+        raise RuntimeError("installation failed; previous config, plists, Mail script and installation marker restored")
+    print("Installed: " + ", ".join(names) + ". Check local logs before relying on the jobs.")
+    if config_path.read_bytes() != old_config:
+        print("Runner host recorded in context/config.yaml. Copy that value to the laptop's config and reconcile it there; this installer never creates a Git revision.")
+    if "inbox" in names:
+        print(rule_instructions())
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--dry-run", action="store_true")
+    mode.add_argument("--uninstall", action="store_true")
+    parser.add_argument("--job", choices=("inbox", "morning"), help="preview one plist; requires --dry-run")
+    args = parser.parse_args()
+    if args.job and not args.dry_run:
+        parser.error("--job is a preview filter and requires --dry-run")
+    mail = helper()
+    config = mail.load_config(ROOT)
+    jobs = make_jobs(config)
+    if args.dry_run:
+        if args.job:
+            sys.stdout.buffer.write(jobs[args.job]["data"])
+        else:
+            sys.stdout.buffer.write(plistlib.dumps([plistlib.loads(jobs[name]["data"])
+                                                  for name in ("inbox", "morning")]))
+        for name in ([args.job] if args.job else ["inbox", "morning"]):
+            print(f"Target {name} agent: {jobs[name]['path']}", file=sys.stderr)
+        if args.job in {None, "inbox"}:
+            print(f"Target Mail script: {MAIL_SCRIPT}", file=sys.stderr)
+            print(rule_instructions(), file=sys.stderr)
+        configured_host = config.get("background", {}).get("host", "")
+        print("Runner host: " + (configured_host or "unconfigured; this Mac is recorded only on explicit installation"), file=sys.stderr)
+        return 0
+    if sys.platform != "darwin":
+        parser.error("launchd installation requires macOS; use --dry-run to inspect the plists")
+    background = background_helper()
+    host_state = background.host_status(ROOT, config)
+    if host_state == "other":
+        raise ValueError("not the runner host; installation and removal are refused on this machine")
+    if host_state not in {"runner", "unconfigured"}:
+        raise ValueError("runner host state is unknown; no changes made")
+    current_host = background.local_host()
+    for job in jobs.values():
+        verify_ownership(job)
+    verify_mail_ownership()
+    domain = f"gui/{os.getuid()}"
+    for job in jobs.values():
+        if not job["path"].exists() and loaded(domain, job):
+            raise ValueError("loaded job has no ownership plist; inspect it manually before changing it")
+    if args.uninstall:
+        for name, job in jobs.items():
+            if job["path"].exists() or loaded(domain, job):
+                unload(domain, job)
+                job["path"].unlink(missing_ok=True)
+            if name == "morning":
+                MARKER.unlink(missing_ok=True)
+        MAIL_SCRIPT.unlink(missing_ok=True)
+        print("Removed this workspace's inbox and morning jobs, Mail script and morning installation marker.")
+        print("Remove the Mail rule's Run AppleScript action manually if it is no longer needed.")
+        return 0
+    company = config.get("company_module", {})
+    names = []
+    if company.get("enabled") is True and company.get("background_inbox") is True:
+        names.append("inbox")
+    recipient = None
+    if config.get("morning_mail", {}).get("enabled") is True:
+        recipient = mail.validate_recipient(config, dry_run=False)
+        names.append("morning")
+    if not names:
+        parser.error("no jobs explicitly enabled in config; no installation performed")
+    for name in names:
+        job = jobs[name]
+        if not job["runner"].is_file() or not (ROOT / ".claude/skills" / job["skill"] / "SKILL.md").is_file():
+            parser.error("selected installed runner or skill is missing; finish workspace setup first")
+    install(jobs, names, recipient, background, current_host)
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main())
+    except (OSError, ValueError, RuntimeError, plistlib.InvalidFileException) as exc:
+        print(f"Job installation failed: {exc}", file=sys.stderr)
+        raise SystemExit(1)
